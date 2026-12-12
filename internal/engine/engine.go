@@ -160,6 +160,19 @@ func (r *Runner) Translation() config.TranslationConfig {
 	return r.cfg.Translation
 }
 
+// Compute reports the effective GPU switch and accelerator backend.
+func (r *Runner) Compute() (useGPU bool, backend string, fallbackCPU bool) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.cfg.Whisper.UseGPU, backendName(r.cfg.Whisper.GPUBackend), r.cfg.Whisper.GPUFallbackCPU
+}
+
+func (r *Runner) UpdateCompute(useGPU bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.cfg.Whisper.UseGPU = useGPU
+}
+
 func (r *Runner) UpdateTranslation(value config.TranslationConfig) {
 	r.mu.Lock()
 	defer r.mu.Unlock()

@@ -102,6 +102,13 @@ type WhisperConfig struct {
 	GPUPreflight      bool    `json:"gpu_preflight"`
 	GPUAutoReset      bool    `json:"gpu_auto_reset"`
 	GPUFallbackCPU    bool    `json:"gpu_fallback_cpu"`
+	// GPUBackend names the accelerator behind GPU mode: "cuda" (NVIDIA) or "xpu" (Intel Arc).
+	GPUBackend string `json:"gpu_backend"`
+}
+
+// ComputeConfig holds the operator-editable hardware choice persisted from the UI.
+type ComputeConfig struct {
+	UseGPU bool `json:"use_gpu"`
 }
 
 type TranslationConfig struct {
@@ -327,6 +334,13 @@ func Load(path string) (Config, error) {
 	}
 	if value := os.Getenv("JAVBEACONSUBS_USE_GPU"); value != "" {
 		cfg.Whisper.UseGPU = envBool(value)
+	}
+	if value := strings.ToLower(strings.TrimSpace(os.Getenv("JAVBEACONSUBS_GPU_BACKEND"))); value != "" {
+		if value == "xpu" || value == "intel" || value == "arc" {
+			cfg.Whisper.GPUBackend = "xpu"
+		} else {
+			cfg.Whisper.GPUBackend = "cuda"
+		}
 	}
 	if value := os.Getenv("JAVBEACONSUBS_GPU_PREFLIGHT"); value != "" {
 		cfg.Whisper.GPUPreflight = envBool(value)

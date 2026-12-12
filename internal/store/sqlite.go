@@ -340,6 +340,16 @@ func (s *SQLite) SavePostProcessing(value config.PostProcessingConfig) error {
 	return s.saveSetting("post_processing", value)
 }
 
+func (s *SQLite) LoadCompute() (config.ComputeConfig, bool, error) {
+	var value config.ComputeConfig
+	ok, err := s.loadSetting("compute", &value)
+	return value, ok, err
+}
+
+func (s *SQLite) SaveCompute(value config.ComputeConfig) error {
+	return s.saveSetting("compute", value)
+}
+
 func (s *SQLite) LoadProfiles() (config.ProfilesConfig, bool, error) {
 	var value config.ProfilesConfig
 	ok, err := s.loadSetting("profiles", &value)

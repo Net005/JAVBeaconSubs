@@ -65,6 +65,12 @@ func main() {
 		}
 		cfg.Profiles = saved
 	}
+	if saved, ok, loadErr := database.LoadCompute(); loadErr != nil {
+		fmt.Fprintln(os.Stderr, "load compute settings:", loadErr)
+		os.Exit(2)
+	} else if ok {
+		cfg.Whisper.UseGPU = saved.UseGPU
+	}
 	if saved, ok, loadErr := database.LoadJAVBeacon(); loadErr != nil {
 		fmt.Fprintln(os.Stderr, "load javbeacon settings:", loadErr)
 		os.Exit(2)

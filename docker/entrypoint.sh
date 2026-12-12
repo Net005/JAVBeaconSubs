@@ -146,4 +146,15 @@ reazon_cache="${HF_HOME:-/models/huggingface}"
 mkdir -p "$reazon_cache"
 chown -R "$puid:$pgid" /data "$reazon_cache"
 umask "${UMASK:-0002}"
+# Intel Arc: the render node is root:render; grant the service user that group.
+extra_groups=""
+for node in /dev/dri/renderD* /dev/dri/card*; do
+  [[ -e "$node" ]] || continue
+  gid="$(stat -c %g "$node")"
+  [[ "$gid" == "0" ]] && continue
+  case ",$extra_groups," in *",$gid,"*) ;; *) extra_groups="${extra_groups:+$extra_groups,}$gid" ;; esac
+done
+if [[ -n "$extra_groups" ]]; then
+  exec setpriv --reuid="$puid" --regid="$pgid" --groups="$extra_groups" "$@"
+fi
 exec setpriv --reuid="$puid" --regid="$pgid" --clear-groups "$@"

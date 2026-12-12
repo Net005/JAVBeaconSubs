@@ -4,6 +4,13 @@ All notable changes to JAVBeacon Subtitles are documented here.
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-12
+
+### Added
+
+- Intel Arc (XPU) image variant (`Dockerfile.xpu`, `compose.xpu.yaml`, GHCR tag `xpu`): PyTorch XPU for Qwen3-ASR and the forced aligner, whisper.cpp built with Vulkan. Selected with `JAVBEACONSUBS_GPU_BACKEND=xpu`; the DRM render node is passed through and the service user is added to its group.
+- "Hardware acceleration" settings card: switch between GPU and CPU-only processing, persisted across restarts, with the detected accelerator shown.
+
 ## [0.30.0] - 2026-10-15
 
 ### Added

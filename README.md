@@ -20,6 +20,16 @@ Two English modes are available:
 
 Go remains the service and orchestration layer. The Qwen-first pipeline runs in a dedicated Python worker process per media file; `whisper.cpp` is the targeted Balanced fallback and also powers legacy direct translation. Reazon remains available as an experimental standalone compatibility backend but is inactive in normal Qwen jobs.
 
+## Docker Compose for Intel Arc GPUs (XPU)
+
+For Intel Arc (Alchemist/Battlemage) hosts use the separate XPU image. It needs only `/dev/dri` (no NVIDIA toolkit):
+
+```sh
+docker compose -f compose.xpu.yaml up --build -d
+```
+
+Qwen3-ASR and the aligner run through PyTorch XPU; whisper.cpp uses Vulkan. ReazonSpeech is not included in this image. An Arc A380 has 6 GB of VRAM; the pipeline's phases load one model at a time, so it fits, but expect slower throughput than a desktop NVIDIA card. Use Settings → Hardware acceleration to switch to CPU-only when needed.
+
 ## Docker Compose for NVIDIA GPUs (CUDA)
 
 The default Compose stack is NVIDIA/CUDA accelerated and uses host GPU device `0` by default. It includes pinned ReazonSpeech v3 tooling and a pinned whisper.cpp fallback with CUDA VMM disabled, explicitly reserves the NVIDIA device, and enables the `compute` capability for CUDA plus `utility` for `nvidia-smi` health checks. Install the NVIDIA driver and NVIDIA Container Toolkit on the Docker host first.

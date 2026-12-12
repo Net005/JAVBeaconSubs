@@ -543,6 +543,16 @@ def recover_tiny_timing(
     return start_seconds, end_seconds, "timing_bounded"
 
 
+def gpu_backend() -> str:
+    """Torch accelerator behind the generic ``cuda`` device token: ``cuda`` (NVIDIA) or ``xpu`` (Intel Arc)."""
+    value = os.environ.get("JAVBEACONSUBS_GPU_BACKEND", "cuda").strip().lower()
+    return "xpu" if value in {"xpu", "intel", "arc"} else "cuda"
+
+
+def accelerator(torch_module: Any) -> Any:
+    return getattr(torch_module, gpu_backend())
+
+
 def release_cuda() -> dict[str, Any]:
     actions: dict[str, Any] = {
         "qwen_gc_collected": gc.collect(),
@@ -552,12 +562,13 @@ def release_cuda() -> dict[str, Any]:
     try:
         import torch
 
-        if torch.cuda.is_available():
-            torch.cuda.synchronize()
-            torch.cuda.empty_cache()
+        accel = accelerator(torch)
+        if accel.is_available():
+            accel.synchronize()
+            accel.empty_cache()
             actions["cuda_cache_cleared"] = True
             try:
-                torch.cuda.ipc_collect()
+                accel.ipc_collect()
                 actions["cuda_ipc_collected"] = True
             except Exception:
                 pass
@@ -606,17 +617,18 @@ def torch_memory_snapshot(initialize: bool = False) -> dict[str, Any]:
     try:
         import torch
 
-        if not torch.cuda.is_available():
+        accel = accelerator(torch)
+        if not accel.is_available():
             return snapshot
-        if initialize:
-            torch.cuda.init()
+        if initialize and hasattr(accel, "init"):
+            accel.init()
         divisor = 1024 * 1024
         snapshot.update({
             "available": True,
-            "allocated_mb": round(torch.cuda.memory_allocated() / divisor, 2),
-            "reserved_mb": round(torch.cuda.memory_reserved() / divisor, 2),
-            "max_allocated_mb": round(torch.cuda.max_memory_allocated() / divisor, 2),
-            "max_reserved_mb": round(torch.cuda.max_memory_reserved() / divisor, 2),
+            "allocated_mb": round(accel.memory_allocated() / divisor, 2),
+            "reserved_mb": round(accel.memory_reserved() / divisor, 2),
+            "max_allocated_mb": round(accel.max_memory_allocated() / divisor, 2),
+            "max_reserved_mb": round(accel.max_memory_reserved() / divisor, 2),
         })
     except Exception as error:
         snapshot["error"] = normalize_text(str(error))[:1024]
@@ -630,7 +642,7 @@ def surviving_cuda_tensors(limit: int = 64) -> dict[str, Any]:
 
         for item in gc.get_objects():
             try:
-                if not isinstance(item, torch.Tensor) or not item.is_cuda:
+                if not isinstance(item, torch.Tensor) or item.device.type != gpu_backend():
                     continue
                 size = int(item.nelement() * item.element_size())
                 result["count"] += 1
@@ -650,6 +662,10 @@ def surviving_cuda_tensors(limit: int = 64) -> dict[str, Any]:
 def gpu_snapshot() -> dict[str, Any]:
     """Return plain-data NVIDIA memory/process diagnostics without retaining tensors."""
     snapshot: dict[str, Any] = {"available": False, "total_mb": None, "used_mb": None, "free_mb": None, "processes": []}
+    if gpu_backend() == "xpu":
+        # Intel Arc: no nvidia-smi. Report the render node only; unknown free memory skips the VRAM preflight.
+        snapshot["available"] = any(name.startswith("renderD") for name in os.listdir("/dev/dri")) if os.path.isdir("/dev/dri") else False
+        return snapshot
     try:
         memory = subprocess.run(
             [
@@ -684,7 +700,7 @@ def torch_settings(device: str) -> tuple[Any, str]:
     import torch
 
     if device == "cuda":
-        return torch.bfloat16, "cuda:0"
+        return torch.bfloat16, f"{gpu_backend()}:0"
     return torch.float32, "cpu"
 
 
@@ -1089,6 +1105,7 @@ def whisper_cuda_oom(stderr: str) -> bool:
         "failed to allocate cuda buffer",
         "ggml cuda allocation failed",
         "cuda error 2",
+        "vk::deviceoutofmemory", "out of device memory", "errordevicememory",
     ))
 
 
@@ -1096,6 +1113,7 @@ def whisper_cuda_failure(stderr: str) -> bool:
     value = normalize_text(stderr).casefold()
     return whisper_cuda_oom(value) or any(fragment in value for fragment in (
         "cuda initialization failure",
+        "vk::createinstance", "vulkan", "no gpu found", "failed to initialize vulkan", "level zero", "ze_result",
         "failed to initialize cuda",
         "no cuda-capable device",
         "cuda driver version is insufficient",

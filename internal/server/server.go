@@ -16,6 +16,7 @@ import (
 	"mime"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -51,6 +52,7 @@ type SettingsStore interface {
 	SaveTranslation(config.TranslationConfig) error
 	SavePostProcessing(config.PostProcessingConfig) error
 	SaveProfiles(config.ProfilesConfig) error
+	SaveCompute(config.ComputeConfig) error
 	SaveJAVBeacon(config.JAVBeaconConfig) error
 	SaveRecognitionVocabulary(profilecatalog.RecognitionVocabulary) error
 	SaveTranslationGlossary(profilecatalog.TranslationGlossary) error
@@ -170,6 +172,22 @@ type settingsRequest struct {
 	// to zero values - the same "only touch it if present" precedent as
 	// Profiles above.
 	JAVBeacon *javBeaconSettingsRequest `json:"javbeacon,omitempty"`
+	// Compute is optional for the same reason as JAVBeacon above.
+	Compute *config.ComputeConfig `json:"compute,omitempty"`
+}
+
+func (s *Server) computeResponse() map[string]any {
+	useGPU, backend, fallback := s.runner.Compute()
+	label, present := "NVIDIA CUDA", false
+	if backend == "xpu" {
+		label = "Intel Arc (XPU)"
+		if entries, err := filepath.Glob("/dev/dri/renderD*"); err == nil && len(entries) > 0 {
+			present = true
+		}
+	} else if _, err := exec.LookPath("nvidia-smi"); err == nil {
+		present = true
+	}
+	return map[string]any{"use_gpu": useGPU, "backend": backend, "backend_label": label, "device_present": present, "fallback_cpu": fallback}
 }
 
 func settingsResponse(value config.TranslationConfig) translationSettingsResponse {
@@ -182,7 +200,7 @@ func javBeaconResponse(value config.JAVBeaconConfig) javBeaconSettingsResponse {
 
 func (s *Server) getSettings(w http.ResponseWriter, _ *http.Request) {
 	post := s.post.Config()
-	writeJSON(w, 200, map[string]any{"translation": settingsResponse(s.runner.Translation()), "post_processing": postProcessingSettingsResponse{Mode: post.Mode, ShellScript: post.ShellScript, WebhookURL: post.WebhookURL, TimeoutSec: post.TimeoutSec, BearerTokenSet: post.WebhookBearerToken != ""}, "profiles": s.profileSettings(), "javbeacon": javBeaconResponse(s.javBeaconSettings())})
+	writeJSON(w, 200, map[string]any{"translation": settingsResponse(s.runner.Translation()), "post_processing": postProcessingSettingsResponse{Mode: post.Mode, ShellScript: post.ShellScript, WebhookURL: post.WebhookURL, TimeoutSec: post.TimeoutSec, BearerTokenSet: post.WebhookBearerToken != ""}, "profiles": s.profileSettings(), "javbeacon": javBeaconResponse(s.javBeaconSettings()), "compute": s.computeResponse()})
 }
 
 func (s *Server) profileSettings() config.ProfilesConfig {
@@ -361,9 +379,17 @@ func (s *Server) updateSettings(w http.ResponseWriter, r *http.Request) {
 			s.jobs.UpdateJAVBeacon(javBeaconValue)
 		}
 	}
+	if request.Compute != nil {
+		if err := s.settings.SaveCompute(*request.Compute); err != nil {
+			s.log.Error("save compute settings", "error", err)
+			writeJSON(w, 500, map[string]string{"error": "could not save compute settings"})
+			return
+		}
+		s.runner.UpdateCompute(request.Compute.UseGPU)
+	}
 	s.runner.UpdateTranslation(value)
 	s.post.Update(postValue)
-	writeJSON(w, 200, map[string]any{"translation": settingsResponse(value), "post_processing": postProcessingSettingsResponse{Mode: postValue.Mode, ShellScript: postValue.ShellScript, WebhookURL: postValue.WebhookURL, TimeoutSec: postValue.TimeoutSec, BearerTokenSet: postValue.WebhookBearerToken != ""}, "profiles": profilesValue, "javbeacon": javBeaconResponse(javBeaconValue)})
+	writeJSON(w, 200, map[string]any{"translation": settingsResponse(value), "post_processing": postProcessingSettingsResponse{Mode: postValue.Mode, ShellScript: postValue.ShellScript, WebhookURL: postValue.WebhookURL, TimeoutSec: postValue.TimeoutSec, BearerTokenSet: postValue.WebhookBearerToken != ""}, "profiles": profilesValue, "javbeacon": javBeaconResponse(javBeaconValue), "compute": s.computeResponse()})
 }
 
 // javBeaconTestRequest is submitted from the JAVBeacon settings card to

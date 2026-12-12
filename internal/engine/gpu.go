@@ -10,9 +10,21 @@ import (
 	"time"
 )
 
+func backendName(value string) string {
+	if value == "xpu" {
+		return "xpu"
+	}
+	return "cuda"
+}
+
 func (r *Runner) prepareGPU(ctx context.Context) (bool, error) {
-	if !r.cfg.Whisper.UseGPU || !r.cfg.Whisper.GPUPreflight {
-		return r.cfg.Whisper.UseGPU, nil
+	useGPU, backend, _ := r.Compute()
+	if backend == "xpu" {
+		// Intel Arc has no nvidia-smi preflight/reset; CPU fallback still applies on failure.
+		return useGPU, nil
+	}
+	if !useGPU || !r.cfg.Whisper.GPUPreflight {
+		return useGPU, nil
 	}
 	if _, err := exec.LookPath("nvidia-smi"); err != nil {
 		r.log.Warn("nvidia-smi is unavailable; skipping the CUDA preflight probe")
@@ -67,7 +79,7 @@ func (r *Runner) resetGPU(parent context.Context) error {
 }
 
 func (r *Runner) logGPUStatus(ctx context.Context, phase string) {
-	if !r.cfg.Whisper.UseGPU {
+	if !r.cfg.Whisper.UseGPU || backendName(r.cfg.Whisper.GPUBackend) == "xpu" {
 		return
 	}
 	if status, err := gpuStatus(ctx); err == nil {
@@ -94,7 +106,7 @@ func gpuStatus(parent context.Context) (string, error) {
 
 func isCUDAFailure(err error) bool {
 	message := strings.ToLower(err.Error())
-	for _, marker := range []string{"cuda", "cublas", "gpu backend", "ggml_cuda", "driver/library version mismatch", "failed to initialize"} {
+	for _, marker := range []string{"cuda", "cublas", "gpu backend", "ggml_cuda", "driver/library version mismatch", "failed to initialize", "vulkan", "xpu", "level zero", "no gpu found"} {
 		if strings.Contains(message, marker) {
 			return true
 		}

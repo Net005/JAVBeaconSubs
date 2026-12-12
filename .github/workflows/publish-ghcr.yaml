@@ -74,6 +74,21 @@ jobs:
           build-args: |
             APP_VERSION=${{ steps.version.outputs.value }}
 
+      - name: Build and publish Intel Arc (XPU) image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.xpu
+          push: true
+          tags: |
+            ghcr.io/net005/javbeaconsubs:xpu
+            ghcr.io/net005/javbeaconsubs:xpu-${{ steps.version.outputs.value }}
+          cache-from: type=gha,scope=xpu
+          cache-to: type=gha,mode=max,scope=xpu
+          platforms: linux/amd64
+          build-args: |
+            APP_VERSION=${{ steps.version.outputs.value }}
+
       - name: Publish versioned GitHub release
         if: github.ref_type == 'tag'
         env:
