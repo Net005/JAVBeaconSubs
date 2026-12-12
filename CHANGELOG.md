@@ -4,6 +4,12 @@ All notable changes to JAVBeacon Subtitles are documented here.
 
 ## [Unreleased]
 
+## [0.32.3] - 2026-12-12
+
+### Changed
+
+- Cohere Transcribe 2 no longer pre-segments with Silero VAD by default (`JAVBEACONSUBS_COHERE_VAD=true` re-enables it with permissive thresholds). On noisy or whispered content the stock VAD discarded most speech; without it, agreement with the Qwen transcript rose from roughly 10-25% to 75-80% on test excerpts.
+
 ## [0.32.2] - 2026-12-12
 
 ### Fixed

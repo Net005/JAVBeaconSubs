@@ -43,8 +43,9 @@ func (r *Runner) cohereIdentity() string {
 
 func cohereArgs(c config.WhisperConfig, wav, base string, useGPU bool) []string {
 	args := []string{"--backend", "cohere_v2", "-m", c.CohereModel, "-f", wav, "-l", c.Language, "-ojf", "-of", base, "-pp", "-t", strconv.Itoa(c.Threads)}
-	if _, err := os.Stat(c.VADModel); err == nil && c.VAD {
-		args = append(args, "--vad", "-vm", c.VADModel)
+	if _, err := os.Stat(c.VADModel); err == nil && c.CohereVAD {
+		// Permissive settings: keep quiet, breathy and music-backed speech.
+		args = append(args, "--vad", "-vm", c.VADModel, "-vt", "0.2", "-vsd", "500", "-vp", "250")
 	}
 	if !useGPU {
 		args = append(args, "--gpu-backend", "cpu")

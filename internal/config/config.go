@@ -81,8 +81,11 @@ type WhisperConfig struct {
 	ReazonBatchScript string `json:"reazon_batch_script"`
 	ReazonModel       string `json:"reazon_model"`
 	// Cohere Transcribe 2 runs through the CrispASR C++ runtime (GGUF weights).
-	CohereBinary    string  `json:"cohere_binary"`
-	CohereModel     string  `json:"cohere_model"`
+	CohereBinary string `json:"cohere_binary"`
+	CohereModel  string `json:"cohere_model"`
+	// CohereVAD enables Silero pre-segmentation. Off by default: on noisy,
+	// whispered or music-backed audio the stock threshold drops most speech.
+	CohereVAD       bool    `json:"cohere_vad"`
 	ChunkSeconds    int     `json:"chunk_seconds"`
 	OverlapSeconds  int     `json:"chunk_overlap_seconds"`
 	MaxSegmentSec   int     `json:"max_segment_seconds"`
@@ -298,6 +301,9 @@ func Load(path string) (Config, error) {
 	}
 	if value := os.Getenv("JAVBEACONSUBS_COHERE_BINARY"); value != "" {
 		cfg.Whisper.CohereBinary = value
+	}
+	if value := os.Getenv("JAVBEACONSUBS_COHERE_VAD"); value != "" {
+		cfg.Whisper.CohereVAD = envBool(value)
 	}
 	if value := os.Getenv("JAVBEACONSUBS_COHERE_MODEL"); value != "" {
 		cfg.Whisper.CohereModel = value
