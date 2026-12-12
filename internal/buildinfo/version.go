@@ -1,4 +1,4 @@
 package buildinfo
 
 // Version is overridden from VERSION by release/container builds.
-var Version = "0.32.1"
+var Version = "0.32.2"

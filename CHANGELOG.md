@@ -4,7 +4,11 @@ All notable changes to JAVBeacon Subtitles are documented here.
 
 ## [Unreleased]
 
-## [0.32.1] - 2026-12-12
+## [0.32.2] - 2026-12-12
+
+### Fixed
+
+- Native-CPU builds of whisper.cpp/CrispASR crashed with "Illegal instruction" on CPUs lacking the CI runner's instruction set; builds now target portable AVX2/FMA.
 
 ### Added
 
