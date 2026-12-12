@@ -1,7 +1,7 @@
 ARG CUDA_VERSION=13.0.0
 ARG UBUNTU_VERSION=22.04
 FROM golang:1.25-bookworm AS go-builder
-ARG APP_VERSION=0.31.0
+ARG APP_VERSION=0.32.0
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
@@ -16,6 +16,16 @@ WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends build-essential ca-certificates cmake git && rm -rf /var/lib/apt/lists/*
 RUN git init && git remote add origin https://github.com/ggml-org/whisper.cpp.git && git fetch --depth 1 origin ${WHISPER_CPP_REF} && git checkout --detach FETCH_HEAD
 RUN cmake -S . -B build -DGGML_CUDA=ON -DGGML_CUDA_NO_VMM=ON -DCMAKE_CUDA_ARCHITECTURES="${CUDA_ARCHITECTURES}" -DCMAKE_BUILD_TYPE=Release && cmake --build build --config Release --target whisper-cli --parallel "${WHISPER_BUILD_JOBS}"
+
+FROM nvidia/cuda:${CUDA_VERSION}-devel-ubuntu${UBUNTU_VERSION} AS crispasr-builder
+ARG CRISPASR_REF=a3dafab7cebd51a34309610ace538211f6b825c3
+ARG CUDA_ARCHITECTURES=75;86
+ARG CRISPASR_BUILD_JOBS=2
+WORKDIR /crisp
+RUN apt-get update && apt-get install -y --no-install-recommends build-essential ca-certificates cmake git && rm -rf /var/lib/apt/lists/*
+RUN git init && git remote add origin https://github.com/CrispStrobe/CrispASR.git && git fetch --depth 1 origin ${CRISPASR_REF} && git checkout --detach FETCH_HEAD && git submodule update --init --depth 1
+RUN cmake -S . -B build -DGGML_CUDA=ON -DGGML_CUDA_NO_VMM=ON -DCMAKE_CUDA_ARCHITECTURES="${CUDA_ARCHITECTURES}" -DCMAKE_BUILD_TYPE=Release && cmake --build build --target crispasr-cli --parallel "${CRISPASR_BUILD_JOBS}" && \
+    mkdir -p /out/bin /out/lib && cp build/bin/crispasr /out/bin/ && find build -name '*.so*' -exec cp -a {} /out/lib/ \;
 
 FROM nvidia/cuda:${CUDA_VERSION}-runtime-ubuntu${UBUNTU_VERSION}
 ARG REAZONSPEECH_REF=8be654dc9ba8d205759d9d93fe717ae37f321b01
@@ -36,6 +46,7 @@ RUN python3 -m venv --system-site-packages /opt/reazon && \
     /opt/reazon/bin/pip install --no-cache-dir --constraint /tmp/python-constraints.txt "nemo_toolkit[asr]==2.6.1" && \
     /opt/reazon/bin/pip install --no-cache-dir --no-deps "reazonspeech-nemo-asr @ https://github.com/reazon-research/ReazonSpeech/archive/${REAZONSPEECH_REF}.tar.gz#subdirectory=pkg/nemo-asr" && \
     /opt/reazon/bin/pip check
+COPY --from=crispasr-builder /out /opt/crispasr
 COPY --from=whisper-builder /app/build/bin /app/build/bin
 COPY --from=go-builder /out/javbeaconsubs /usr/local/bin/javbeaconsubs
 COPY config.docker.json /app/config.json
@@ -75,6 +86,9 @@ ENV JAVBEACONSUBS_LISTEN=0.0.0.0:8097 \
     JAVBEACONSUBS_REAZON_READY_MARKER=/models/reazonspeech/.javbeaconsubs-ready \
     JAVBEACONSUBS_DOWNLOAD_MODELS=true \
     JAVBEACONSUBS_GPU_FALLBACK_CPU=true \
+    JAVBEACONSUBS_COHERE_BINARY=/opt/crispasr/bin/crispasr \
+    JAVBEACONSUBS_COHERE_MODEL=/models/cohere-transcribe-2-q8_0.gguf \
+    LD_LIBRARY_PATH=/opt/crispasr/lib \
     HF_HOME=/models/huggingface
 EXPOSE 8097
 VOLUME ["/data", "/models", "/scripts"]

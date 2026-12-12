@@ -167,10 +167,30 @@ func (r *Runner) Compute() (useGPU bool, backend string, fallbackCPU bool) {
 	return r.cfg.Whisper.UseGPU, backendName(r.cfg.Whisper.GPUBackend), r.cfg.Whisper.GPUFallbackCPU
 }
 
-func (r *Runner) UpdateCompute(useGPU bool) {
+func (r *Runner) UpdateCompute(useGPU bool, asrBackend string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.cfg.Whisper.UseGPU = useGPU
+	if asrBackend != "" {
+		r.cfg.Whisper.Backend = asrBackend
+	}
+}
+
+// ASRBackends lists selectable recognizers and whether each is usable in this container.
+func (r *Runner) ASRBackends() (current string, options []map[string]any) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	c := r.cfg.Whisper
+	_, qwenPy := exec.LookPath(c.QwenPython)
+	_, qwenScript := os.Stat(c.QwenScript)
+	_, cohereBin := exec.LookPath(c.CohereBinary)
+	_, cohereModel := os.Stat(c.CohereModel)
+	options = []map[string]any{
+		{"id": "qwen", "label": "Qwen3-ASR 1.7B + forced aligner", "available": qwenPy == nil && qwenScript == nil},
+		{"id": "cohere", "label": "Cohere Transcribe 2 (CrispASR)", "available": cohereBin == nil && cohereModel == nil},
+		{"id": "whisper", "label": "Whisper large-v3", "available": true},
+	}
+	return c.Backend, options
 }
 
 func (r *Runner) UpdateTranslation(value config.TranslationConfig) {
@@ -217,6 +237,14 @@ func (r *Runner) Check() map[string]any {
 		if scriptErr != nil {
 			result["qwen_script_error"] = scriptErr.Error()
 		}
+	}
+	if r.cfg.Whisper.Backend == "cohere" {
+		_, binErr := exec.LookPath(r.cfg.Whisper.CohereBinary)
+		_, modelErr := os.Stat(r.cfg.Whisper.CohereModel)
+		if binErr != nil || modelErr != nil {
+			result["ready"] = false
+		}
+		result["cohere_model"] = r.cfg.Whisper.CohereModel
 	}
 	if r.cfg.Whisper.Backend == "reazon" {
 		pythonPath, pythonErr := exec.LookPath(r.cfg.Whisper.ReazonPython)
@@ -356,6 +384,7 @@ func (r *Runner) process(ctx context.Context, input string, overwrite, keepJapan
 		"aligner":          modelIdentity(r.cfg.Whisper.AlignerModel, r.cfg.Whisper.AlignerRevision),
 		"asr_secondary":    r.cfg.Whisper.Model,
 		"asr_experimental": r.cfg.Whisper.ReazonModel,
+		"asr_cohere":       r.cohereIdentity(),
 		"translator":       r.cfg.Translation.Model,
 	}}
 	result.ReleaseContext = releaseContextDiagnostics(r.activeReleaseContext, r.activeReleaseTitle, r.activeReleaseStory)
@@ -858,6 +887,9 @@ func (r *Runner) translationBackend() string {
 func (r *Runner) Backends() (transcription, translation string) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
+	if r.cfg.Whisper.Backend == "cohere" {
+		return "cohere-transcribe-2:" + filepath.Base(r.cfg.Whisper.CohereModel), r.translationBackend()
+	}
 	return modelIdentity(r.cfg.Whisper.QwenModel, r.cfg.Whisper.QwenRevision), r.translationBackend()
 }
 
@@ -871,6 +903,16 @@ func (r *Runner) transcribe(ctx context.Context, wav, prefix string, translate, 
 			return nil, err
 		}
 		r.log.Warn("Qwen pipeline failed; using whole-file compatibility fallback", "error", err)
+	}
+	if r.cfg.Whisper.Backend == "cohere" && !translate {
+		segments, err := r.transcribeCohere(ctx, wav, prefix, useGPU, report)
+		if err == nil {
+			return segments, nil
+		}
+		if !r.cfg.Whisper.FallbackWhisper {
+			return nil, err
+		}
+		r.log.Warn("Cohere Transcribe failed; falling back to validated Whisper transcription", "error", err)
 	}
 	if r.cfg.Whisper.Backend == "reazon" && !translate {
 		segments, err := r.transcribeReazon(ctx, wav, prefix, useGPU, report)

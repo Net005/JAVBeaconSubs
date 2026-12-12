@@ -57,58 +57,62 @@ type PathMapping struct {
 }
 
 type WhisperConfig struct {
-	Backend           string  `json:"backend"`
-	Mode              string  `json:"mode"`
-	Profile           string  `json:"profile"`
-	QwenPython        string  `json:"qwen_python"`
-	QwenScript        string  `json:"qwen_script"`
-	QwenModel         string  `json:"qwen_model"`
-	QwenRevision      string  `json:"qwen_revision"`
-	AlignerModel      string  `json:"aligner_model"`
-	AlignerRevision   string  `json:"aligner_revision"`
-	ASRBatchSize      int     `json:"asr_batch_size"`
-	ReazonEnabled     bool    `json:"reazon_enabled"`
-	WhisperEnabled    bool    `json:"whisper_enabled"`
-	DebugMode         bool    `json:"debug_mode"`
-	Binary            string  `json:"binary"`
-	Model             string  `json:"model"`
-	WhisperDevice     string  `json:"whisper_device"`
-	WhisperCPUTimeout int     `json:"whisper_cpu_timeout_seconds"`
-	WhisperStatusPath string  `json:"whisper_runtime_status_path"`
-	WhisperCUDAMinMB  int     `json:"whisper_cuda_safe_minimum_mb"`
-	ReazonPython      string  `json:"reazon_python"`
-	ReazonScript      string  `json:"reazon_script"`
-	ReazonBatchScript string  `json:"reazon_batch_script"`
-	ReazonModel       string  `json:"reazon_model"`
-	ChunkSeconds      int     `json:"chunk_seconds"`
-	OverlapSeconds    int     `json:"chunk_overlap_seconds"`
-	MaxSegmentSec     int     `json:"max_segment_seconds"`
-	FallbackWhisper   bool    `json:"fallback_whisper"`
-	VADModel          string  `json:"vad_model"`
-	Language          string  `json:"language"`
-	Threads           int     `json:"threads"`
-	UseGPU            bool    `json:"use_gpu"`
-	BeamSize          int     `json:"beam_size"`
-	BestOf            int     `json:"best_of"`
-	VAD               bool    `json:"vad"`
-	VADThreshold      float64 `json:"vad_threshold"`
-	MinSpeechMS       int     `json:"vad_min_speech_ms"`
-	MinSilenceMS      int     `json:"vad_min_silence_ms"`
-	SpeechPadMS       int     `json:"vad_speech_pad_ms"`
-	VADPreRollMS      int     `json:"vad_pre_roll_ms"`
-	VADPostRollMS     int     `json:"vad_post_roll_ms"`
-	VADEnergyFactor   float64 `json:"vad_energy_factor"`
-	Prompt            string  `json:"prompt"`
-	GPUPreflight      bool    `json:"gpu_preflight"`
-	GPUAutoReset      bool    `json:"gpu_auto_reset"`
-	GPUFallbackCPU    bool    `json:"gpu_fallback_cpu"`
+	Backend           string `json:"backend"`
+	Mode              string `json:"mode"`
+	Profile           string `json:"profile"`
+	QwenPython        string `json:"qwen_python"`
+	QwenScript        string `json:"qwen_script"`
+	QwenModel         string `json:"qwen_model"`
+	QwenRevision      string `json:"qwen_revision"`
+	AlignerModel      string `json:"aligner_model"`
+	AlignerRevision   string `json:"aligner_revision"`
+	ASRBatchSize      int    `json:"asr_batch_size"`
+	ReazonEnabled     bool   `json:"reazon_enabled"`
+	WhisperEnabled    bool   `json:"whisper_enabled"`
+	DebugMode         bool   `json:"debug_mode"`
+	Binary            string `json:"binary"`
+	Model             string `json:"model"`
+	WhisperDevice     string `json:"whisper_device"`
+	WhisperCPUTimeout int    `json:"whisper_cpu_timeout_seconds"`
+	WhisperStatusPath string `json:"whisper_runtime_status_path"`
+	WhisperCUDAMinMB  int    `json:"whisper_cuda_safe_minimum_mb"`
+	ReazonPython      string `json:"reazon_python"`
+	ReazonScript      string `json:"reazon_script"`
+	ReazonBatchScript string `json:"reazon_batch_script"`
+	ReazonModel       string `json:"reazon_model"`
+	// Cohere Transcribe 2 runs through the CrispASR C++ runtime (GGUF weights).
+	CohereBinary    string  `json:"cohere_binary"`
+	CohereModel     string  `json:"cohere_model"`
+	ChunkSeconds    int     `json:"chunk_seconds"`
+	OverlapSeconds  int     `json:"chunk_overlap_seconds"`
+	MaxSegmentSec   int     `json:"max_segment_seconds"`
+	FallbackWhisper bool    `json:"fallback_whisper"`
+	VADModel        string  `json:"vad_model"`
+	Language        string  `json:"language"`
+	Threads         int     `json:"threads"`
+	UseGPU          bool    `json:"use_gpu"`
+	BeamSize        int     `json:"beam_size"`
+	BestOf          int     `json:"best_of"`
+	VAD             bool    `json:"vad"`
+	VADThreshold    float64 `json:"vad_threshold"`
+	MinSpeechMS     int     `json:"vad_min_speech_ms"`
+	MinSilenceMS    int     `json:"vad_min_silence_ms"`
+	SpeechPadMS     int     `json:"vad_speech_pad_ms"`
+	VADPreRollMS    int     `json:"vad_pre_roll_ms"`
+	VADPostRollMS   int     `json:"vad_post_roll_ms"`
+	VADEnergyFactor float64 `json:"vad_energy_factor"`
+	Prompt          string  `json:"prompt"`
+	GPUPreflight    bool    `json:"gpu_preflight"`
+	GPUAutoReset    bool    `json:"gpu_auto_reset"`
+	GPUFallbackCPU  bool    `json:"gpu_fallback_cpu"`
 	// GPUBackend names the accelerator behind GPU mode: "cuda" (NVIDIA) or "xpu" (Intel Arc).
 	GPUBackend string `json:"gpu_backend"`
 }
 
 // ComputeConfig holds the operator-editable hardware choice persisted from the UI.
 type ComputeConfig struct {
-	UseGPU bool `json:"use_gpu"`
+	UseGPU     bool   `json:"use_gpu"`
+	ASRBackend string `json:"asr_backend,omitempty"`
 }
 
 type TranslationConfig struct {
@@ -183,7 +187,7 @@ func defaults() Config {
 		TranslationGlossaryPath:   "./javbeaconsubs_translation_glossary_v2.json",
 		Profiles:                  ProfilesConfig{DefaultProfile: "jav", DefaultASRMode: "balanced"},
 		Whisper: WhisperConfig{
-			Backend: "qwen", Mode: "balanced", Profile: "jav", Binary: "whisper-cli", Language: "ja", Threads: 12, UseGPU: true,
+			CohereBinary: "crispasr", CohereModel: "/models/cohere-transcribe-2-q8_0.gguf", Backend: "qwen", Mode: "balanced", Profile: "jav", Binary: "whisper-cli", Language: "ja", Threads: 12, UseGPU: true,
 			QwenPython: "python3", QwenScript: "./asr/qwen_pipeline.py", QwenModel: "Qwen/Qwen3-ASR-1.7B", AlignerModel: "Qwen/Qwen3-ForcedAligner-0.6B",
 			QwenRevision: "7278e1e70fe206f11671096ffdd38061171dd6e5", AlignerRevision: "c7cbfc2048c462b0d63a45797104fc9db3ad62b7",
 			ASRBatchSize: 4, ReazonEnabled: false, WhisperEnabled: true,
@@ -292,6 +296,12 @@ func Load(path string) (Config, error) {
 	if value := os.Getenv("JAVBEACONSUBS_REAZON_BATCH_SCRIPT"); value != "" {
 		cfg.Whisper.ReazonBatchScript = value
 	}
+	if value := os.Getenv("JAVBEACONSUBS_COHERE_BINARY"); value != "" {
+		cfg.Whisper.CohereBinary = value
+	}
+	if value := os.Getenv("JAVBEACONSUBS_COHERE_MODEL"); value != "" {
+		cfg.Whisper.CohereModel = value
+	}
 	if value := os.Getenv("JAVBEACONSUBS_REAZON_MODEL"); value != "" {
 		cfg.Whisper.ReazonModel = value
 	}
@@ -397,8 +407,8 @@ func Load(path string) (Config, error) {
 	if cfg.Whisper.Backend == "" {
 		cfg.Whisper.Backend = "qwen"
 	}
-	if cfg.Whisper.Backend != "qwen" && cfg.Whisper.Backend != "reazon" && cfg.Whisper.Backend != "whisper" {
-		return cfg, errors.New("whisper.backend must be qwen, reazon, or whisper")
+	if cfg.Whisper.Backend != "qwen" && cfg.Whisper.Backend != "reazon" && cfg.Whisper.Backend != "whisper" && cfg.Whisper.Backend != "cohere" {
+		return cfg, errors.New("whisper.backend must be qwen, cohere, reazon, or whisper")
 	}
 	cfg.Whisper.Mode = strings.ToLower(strings.TrimSpace(cfg.Whisper.Mode))
 	if cfg.Whisper.Mode == "" {

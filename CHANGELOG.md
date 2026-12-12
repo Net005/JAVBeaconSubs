@@ -4,6 +4,13 @@ All notable changes to JAVBeacon Subtitles are documented here.
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-12
+
+### Added
+
+- Cohere Transcribe 2 (2B, Apache-2.0) as a selectable Japanese recognizer (`whisper.backend: cohere`), run through the CrispASR C++ runtime (Vulkan on Intel Arc, CUDA on NVIDIA, CPU fallback). Word timestamps are grouped into cues at silence gaps. The GGUF model is cached on first start.
+- The settings card "Recognition model & hardware" now switches between Qwen3-ASR, Cohere Transcribe 2 and Whisper at runtime; the choice persists across restarts and unavailable models are greyed out.
+
 ## [0.31.0] - 2026-12-12
 
 ### Added

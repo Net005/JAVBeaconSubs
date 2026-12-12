@@ -28,7 +28,7 @@ For Intel Arc (Alchemist/Battlemage) hosts use the separate XPU image. It needs 
 docker compose -f compose.xpu.yaml up --build -d
 ```
 
-Qwen3-ASR and the aligner run through PyTorch XPU; whisper.cpp uses Vulkan. ReazonSpeech is not included in this image. An Arc A380 has 6 GB of VRAM; the pipeline's phases load one model at a time, so it fits, but expect slower throughput than a desktop NVIDIA card. Use Settings → Hardware acceleration to switch to CPU-only when needed.
+Cohere Transcribe 2 (CrispASR, Vulkan) can be selected in Settings → Recognition model & hardware. Qwen3-ASR and the aligner run through PyTorch XPU; whisper.cpp uses Vulkan. ReazonSpeech is not included in this image. An Arc A380 has 6 GB of VRAM; the pipeline's phases load one model at a time, so it fits, but expect slower throughput than a desktop NVIDIA card. Use Settings → Hardware acceleration to switch to CPU-only when needed.
 
 ## Docker Compose for NVIDIA GPUs (CUDA)
 

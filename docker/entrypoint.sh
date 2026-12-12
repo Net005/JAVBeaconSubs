@@ -95,6 +95,11 @@ fi
 download_model "${JAVBEACONSUBS_VAD_MODEL:-/models/ggml-silero-v6.2.0.bin}" \
   "https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v6.2.0.bin?download=true"
 
+# Cohere Transcribe 2 (CrispASR GGUF) is cached so the UI can switch recognizers without a restart.
+# A failed download only disables that option; it must not stop the container.
+( download_model "${JAVBEACONSUBS_COHERE_MODEL:-/models/cohere-transcribe-2-q8_0.gguf}" \
+  "https://huggingface.co/cstr/cohere-transcribe-2.0-GGUF/resolve/main/cohere-transcribe-2-q8_0.gguf?download=true" ) || echo "Cohere Transcribe 2 model unavailable; that recognizer will be disabled." >&2
+
 if [[ "${JAVBEACONSUBS_ASR_BACKEND:-qwen}" == "qwen" ]]; then
   qwen_marker="${JAVBEACONSUBS_QWEN_READY_MARKER:-/models/huggingface/.javbeaconsubs-qwen-ready.json}"
   qwen_model="${JAVBEACONSUBS_QWEN_MODEL:-Qwen/Qwen3-ASR-1.7B}"

@@ -70,6 +70,9 @@ func main() {
 		os.Exit(2)
 	} else if ok {
 		cfg.Whisper.UseGPU = saved.UseGPU
+		if saved.ASRBackend != "" {
+			cfg.Whisper.Backend = saved.ASRBackend
+		}
 	}
 	if saved, ok, loadErr := database.LoadJAVBeacon(); loadErr != nil {
 		fmt.Fprintln(os.Stderr, "load javbeacon settings:", loadErr)

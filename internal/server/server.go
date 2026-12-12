@@ -178,6 +178,7 @@ type settingsRequest struct {
 
 func (s *Server) computeResponse() map[string]any {
 	useGPU, backend, fallback := s.runner.Compute()
+	asrCurrent, asrOptions := s.runner.ASRBackends()
 	label, present := "NVIDIA CUDA", false
 	if backend == "xpu" {
 		label = "Intel Arc (XPU)"
@@ -187,7 +188,7 @@ func (s *Server) computeResponse() map[string]any {
 	} else if _, err := exec.LookPath("nvidia-smi"); err == nil {
 		present = true
 	}
-	return map[string]any{"use_gpu": useGPU, "backend": backend, "backend_label": label, "device_present": present, "fallback_cpu": fallback}
+	return map[string]any{"use_gpu": useGPU, "backend": backend, "backend_label": label, "device_present": present, "fallback_cpu": fallback, "asr_backend": asrCurrent, "asr_options": asrOptions}
 }
 
 func settingsResponse(value config.TranslationConfig) translationSettingsResponse {
@@ -385,7 +386,7 @@ func (s *Server) updateSettings(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, 500, map[string]string{"error": "could not save compute settings"})
 			return
 		}
-		s.runner.UpdateCompute(request.Compute.UseGPU)
+		s.runner.UpdateCompute(request.Compute.UseGPU, request.Compute.ASRBackend)
 	}
 	s.runner.UpdateTranslation(value)
 	s.post.Update(postValue)
