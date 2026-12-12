@@ -6,7 +6,7 @@ services:
       context: .
       dockerfile: Dockerfile.xpu
       args:
-        APP_VERSION: "${APP_VERSION:-0.32.0}"
+        APP_VERSION: "${APP_VERSION:-0.32.1}"
         WHISPER_CPP_REF: "${WHISPER_CPP_REF:-f049fff95a089aa9969deb009cdd4892b3e74916}"
         WHISPER_BUILD_JOBS: "${WHISPER_BUILD_JOBS:-4}"
     image: "${JAVBEACONSUBS_IMAGE:-ghcr.io/net005/javbeaconsubs:xpu}"

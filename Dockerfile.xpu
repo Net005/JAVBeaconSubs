@@ -1,7 +1,7 @@
 # Intel Arc (XPU) variant: PyTorch XPU for Qwen ASR/aligner, whisper.cpp via Vulkan.
 ARG UBUNTU_VERSION=24.04
 FROM golang:1.25-bookworm AS go-builder
-ARG APP_VERSION=0.32.0
+ARG APP_VERSION=0.32.1
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download

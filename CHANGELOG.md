@@ -4,7 +4,7 @@ All notable changes to JAVBeacon Subtitles are documented here.
 
 ## [Unreleased]
 
-## [0.32.0] - 2026-12-12
+## [0.32.1] - 2026-12-12
 
 ### Added
 
