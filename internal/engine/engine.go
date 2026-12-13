@@ -387,6 +387,7 @@ func (r *Runner) process(ctx context.Context, input string, overwrite, keepJapan
 		"asr_cohere":       r.cohereIdentity(),
 		"translator":       r.cfg.Translation.Model,
 	}}
+	result.Models["asr_primary"] = r.primaryASRIdentity()
 	result.ReleaseContext = releaseContextDiagnostics(r.activeReleaseContext, r.activeReleaseTitle, r.activeReleaseStory)
 	if r.recognitionVocabulary != nil {
 		_, result.RecognitionVocabularyScopes = r.recognitionVocabulary.Terms(r.cfg.Whisper.Profile, r.activeTitle, 0)
@@ -887,10 +888,16 @@ func (r *Runner) translationBackend() string {
 func (r *Runner) Backends() (transcription, translation string) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
+	return r.primaryASRIdentity(), r.translationBackend()
+}
+
+// primaryASRIdentity names the recognizer a job actually uses, so provenance
+// sidecars and the staleness check agree.
+func (r *Runner) primaryASRIdentity() string {
 	if r.cfg.Whisper.Backend == "cohere" {
-		return "cohere-transcribe-2:" + filepath.Base(r.cfg.Whisper.CohereModel), r.translationBackend()
+		return r.cohereIdentity()
 	}
-	return modelIdentity(r.cfg.Whisper.QwenModel, r.cfg.Whisper.QwenRevision), r.translationBackend()
+	return modelIdentity(r.cfg.Whisper.QwenModel, r.cfg.Whisper.QwenRevision)
 }
 
 func (r *Runner) transcribe(ctx context.Context, wav, prefix string, translate, useGPU bool, report func(int)) ([]subtitle.Segment, error) {

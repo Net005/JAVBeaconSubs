@@ -28,3 +28,17 @@ func TestCohereSegmentsWithoutWordsUsesSegment(t *testing.T) {
 		t.Fatalf("unexpected segments: %+v", got)
 	}
 }
+
+func TestPrimaryASRIdentityFollowsBackend(t *testing.T) {
+	r := &Runner{}
+	r.cfg.Whisper.QwenModel = "Qwen/Qwen3-ASR-1.7B"
+	r.cfg.Whisper.CohereModel = "/models/cohere-transcribe-2-q8_0.gguf"
+	r.cfg.Whisper.Backend = "cohere"
+	if got := r.primaryASRIdentity(); got != "cohere-transcribe-2:cohere-transcribe-2-q8_0.gguf" {
+		t.Fatalf("cohere identity: %q", got)
+	}
+	r.cfg.Whisper.Backend = "qwen"
+	if got := r.primaryASRIdentity(); got == "" || got[:4] != "Qwen" {
+		t.Fatalf("qwen identity: %q", got)
+	}
+}

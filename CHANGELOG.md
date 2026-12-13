@@ -4,6 +4,12 @@ All notable changes to JAVBeacon Subtitles are documented here.
 
 ## [Unreleased]
 
+## [0.32.4] - 2026-12-13
+
+### Fixed
+
+- Subtitle provenance sidecars now name Cohere Transcribe 2 as the transcription backend when it ran; they previously recorded the Qwen model, which made external staleness checks treat Cohere output as outdated.
+
 ## [0.32.3] - 2026-12-12
 
 ### Changed
